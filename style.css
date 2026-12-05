@@ -317,3 +317,13 @@ body.light .item .sub .item-note{color:#087654}
 .item .sub{display:flex;direction:rtl;justify-content:flex-start;align-items:baseline;flex-wrap:wrap;gap:2px 5px;text-align:start}
 .item .sub .item-subpart{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .item .sub .item-dot{opacity:.72}
+
+/* Keep the bilingual month label centred on the same axis and baseline. */
+.top2{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.top2 .brandword{display:none}
+.monthnav .mpill{display:grid;grid-template-rows:18px 12px;align-content:center;justify-items:center;width:clamp(140px,47vw,196px);padding:4px 5px;text-align:center}
+.monthnav .mpill b{line-height:18px;white-space:nowrap}
+.monthnav .mpill .monthday{line-height:12px}
+@media(max-width:350px){.monthnav .mpill b{font-size:12px}.monthnav .mpill b small{font-size:9px}}
+
+.quick-context{margin:0;color:var(--muted);line-height:1.55}.quick-context small{display:inline-block;margin-top:3px}

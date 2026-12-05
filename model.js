@@ -1,4 +1,4 @@
-/* MY MONEY - private, local-only finance model */
+/* SARFO - private, local-only finance model */
 (function(root){
 const clone=x=>JSON.parse(JSON.stringify(x));
 const month=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
@@ -16,7 +16,7 @@ function ensure(s,m){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m))throw Error('Invalid 
 function fill(s,m){const keys=Object.keys(s.months).sort();if(keys.length&&keys[0]<m){let k=keys[0];for(let i=0;k<m&&i<1200;i++){k=shift(k,1);ensure(s,k);}}return ensure(s,m);}
 function totals(s,m,seen=new Set()){const b=ensure(s,m);let opening=money(b.opening);if(b.carry&&!seen.has(m)){seen.add(m);const prev=shift(m,-1);if(s.months[prev])opening=money(opening+totals(s,prev,seen).cash);}
 let income=0,received=0,budget=0,actual=0,paid=0,done=0,count=0;for(const r of b.items){const a=money(r.amount);if(r.type==='income'){income+=a;if(r.paid)received+=a;continue;}if(r.type==='group'){const kids=b.items.filter(k=>k.parent===r.id);const sum=kids.reduce((n,k)=>n+money(k.amount),0);budget+=r.fixed?a:sum;if(!kids.length&&r.fixed){actual+=a;count++;if(r.paid){paid+=a;done++;}}continue;}if(!r.parent)budget+=a;actual+=a;count++;if(r.paid){paid+=a;done++;}}
-const savings=money(b.savings);return Object.fromEntries(Object.entries({opening,income,received,budget,actual,paid,savings,done,count,pending:actual-paid,expected:opening+income-budget-savings,forecast:opening+income-actual-savings,cash:opening+received-paid-savings}).map(([k,v])=>[k,money(v)]));}
+const savings=money(b.savings);return Object.fromEntries(Object.entries({opening,income,received,budget,actual,paid,savings,done,count,pending:actual-paid,cashAfterBills:opening+received-actual-savings,expected:opening+income-budget-savings,forecast:opening+income-actual-savings,cash:opening+received-paid-savings}).map(([k,v])=>[k,money(v)]));}
 function upsert(s,m,row,scope='future'){const b=ensure(s,m);const at=b.items.findIndex(r=>r.id===row.id);const old=at<0?null:b.items[at];const r={...row,amount:money(row.amount),paid:!!row.paid};if(at<0)b.items.push(r);else b.items[at]=r;
 if(scope==='future'){const from=shift(m,1);if(r.repeat&&r.parent){const p=b.items.find(x=>x.id===r.parent);if(p&&!p.repeat){p.repeat=true;upsert(s,m,p,'future');}}rule(s,r.id,from,r.repeat?r:null);for(const [k,v] of Object.entries(s.months)){if(k<=m)continue;const i=v.items.findIndex(x=>x.id===r.id);if(i>=0&&v.items[i].paid)continue;if(!r.repeat||!scheduled(r,k)){if(i>=0)v.items.splice(i,1);}else{const n=clean(r);if(i>=0)v.items[i]=n;else v.items.push(n);}}if(r.type==='group'&&!r.repeat&&old?.repeat!==false){for(const child of b.items.filter(x=>x.parent===r.id))upsert(s,m,{...child,repeat:false},'future');}if(r.type==='group'&&!r.repeat){for(const [k,v] of Object.entries(s.months))if(k>m)v.items=v.items.filter(x=>x.parent!==r.id||v.items.some(p=>p.id===r.id));}}
 return r;}
@@ -25,3 +25,4 @@ function toggle(s,m,id,value){const b=ensure(s,m);const r=b.items.find(x=>x.id==
 function valid(s){if(!s||s.version!==1||!s.months||!s.rules||!s.settings||Array.isArray(s.months)||Array.isArray(s.rules))return false;const vr=r=>r&&typeof r.id==='string'&&typeof r.ar==='string'&&typeof r.en==='string'&&['group','expense','income'].includes(r.type)&&Number.isFinite(r.amount)&&r.amount>=0;return Object.entries(s.months).every(([k,v])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k)&&v&&Array.isArray(v.items)&&v.items.every(vr)&&new Set(v.items.map(r=>r.id)).size===v.items.length&&Number.isFinite(v.savings)&&Number.isFinite(v.opening))&&Object.values(s.rules).every(a=>Array.isArray(a)&&a.every(r=>r&&/^\d{4}-(0[1-9]|1[0-2])$/.test(r.from)&&(r.item===null||vr(r.item))));}
 root.MoneyModel={clone,month,day,shift,blank,money,uid,active,rule,ensure,fill,totals,upsert,remove,toggle,valid,countPaid,clean,scheduled};if(typeof module!=='undefined')module.exports=root.MoneyModel;
 })(globalThis);
+
