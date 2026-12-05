@@ -41,10 +41,11 @@
     if(usePortal)layer.append(portal);
     layer.append(rotor);
     const word = document.createElement('div');
-    const wordWidth=width*.96;
+    const wordWidth=width*.96,wordTop=cy-20+height/2+23;
     word.style.cssText='position:absolute;transform:translateX(-50%);will-change:opacity';
-    Object.assign(word.style,{left:cx+'px',top:cy-20+height/2+19+'px',width:wordWidth+'px',height:wordWidth*32/156+'px'});
-    word.innerHTML='<svg viewBox="0 0 156 32" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#04231c" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M23 6Q20 3 12 3Q4 3 4 10Q4 14 13 16Q23 18 23 23Q23 29 13 29Q6 29 2 25"/><path pathLength="1" d="M33 29L44 3L55 29M37 21H51"/><path pathLength="1" d="M65 29V3H75Q85 3 85 10Q85 17 75 17H65M75 17L86 29"/><path pathLength="1" d="M97 29V3H118M97 15H114"/><path pathLength="1" d="M153 16C153 8 148 3 141 3C134 3 129 8 129 16C129 24 134 29 141 29C148 29 153 24 153 16Z"/></g></svg>';
+    Object.assign(word.style,{left:cx+'px',top:wordTop+'px',width:wordWidth+'px',height:wordWidth*32/156+'px'});
+    const letterPaths=['M23 6Q20 3 12 3Q4 3 4 10Q4 14 13 16Q23 18 23 23Q23 29 13 29Q6 29 2 25', 'M33 29L44 3L55 29M37 21H51', 'M65 29V3H75Q85 3 85 10Q85 17 75 17H65M75 17L86 29', 'M97 29V3H118M97 15H114', 'M153 16C153 8 148 3 141 3C134 3 129 8 129 16C129 24 134 29 141 29C148 29 153 24 153 16Z'];
+    word.innerHTML=`<svg viewBox="0 0 156 32" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#04231c" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round">${letterPaths.map(d=>`<path pathLength="1" d="${d}"/>`).join('')}</g></svg>`;
     layer.append(word);
     const letters=[...word.querySelectorAll('path')];
     letters.forEach(p=>{p.style.strokeDasharray='1 2';p.style.strokeDashoffset='1';});
@@ -93,11 +94,12 @@
       const frames=offsets.map(offset=>({offset,transform:pose(...samplePose(offset).map(fixed))}));
 
       let finalAnimation, animatePortal;
-      letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
+      const letterStart=1240, letterDuration=300, letterStagger=80;
+      letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],letterDuration,letterStart+k*letterStagger));
       if(usePortal){
         // Draw the hole with Canvas 2D, not an SVG mask. The original CSS
         // gradient stays visible until the replacement frame is painted.
-        const entry=1600, exitAt=2600, duration=440;
+        const entry=1600, exitAt=letterStart+(letters.length-1)*letterStagger+letterDuration+1000, duration=440;
         const dx=76*width/336,dy=44*width/336, dotR=20*width/336;
         const pinX=cx+dx,pinY=cy-20+dy;
         const fullRadius=Math.hypot(Math.max(pinX,vw-pinX),Math.max(pinY,vh-pinY))+4;
@@ -113,8 +115,8 @@
         const gradient=ctx.createLinearGradient(cx-diagonal,cy-diagonal,cx+diagonal,cy+diagonal);
         gradient.addColorStop(0,'#2fe0a5');gradient.addColorStop(1,'#0ea5e9');
         run(rotor,frames,entry,0,'linear');
-        run(word,[{opacity:1},{opacity:0}],140,exitAt,'ease-out');
-        const shape=new Path2D(mainPath),band=new Path2D(strapPath);
+
+        const shape=new Path2D(mainPath),band=new Path2D(strapPath),namePaths=letterPaths.map(d=>new Path2D(d));
         // Render both wallet and aperture from one clock into one canvas.
         // The clock runs slightly past the reveal so it cannot end it early.
         finalAnimation=run(portal,[{opacity:1},{opacity:1}],exitAt+duration+64,0,'linear');
@@ -138,6 +140,18 @@
               ctx.lineWidth=36;ctx.stroke(shape);
               ctx.lineWidth=28;ctx.stroke(band);
               ctx.restore();
+              if(elapsed>=exitAt){
+                // Put the name in the very same camera transform as the
+                // wallet. Its gap grows with the artwork, never overlaps.
+                ctx.save();ctx.translate(pinX,pinY);
+                const camera=f.radius/dotR;
+                ctx.scale(camera,camera);
+                ctx.translate(cx-wordWidth/2-pinX,wordTop-pinY);
+                ctx.scale(wordWidth/156,wordWidth/156);
+                ctx.strokeStyle='#04231c';ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=4.1;
+                namePaths.forEach(path=>ctx.stroke(path));ctx.restore();
+                word.style.visibility='hidden';
+              }
               // The solid dot scales with the wallet before the same pixels
               // become the aperture, always anchored at its original center.
               ctx.beginPath();ctx.arc(pinX,pinY,f.radius,0,2*Math.PI);
@@ -158,7 +172,7 @@
         };
       }else{
         finalAnimation=run(rotor,frames,2250,0,'linear');
-        run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
+        run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1880);
         // Gather in both axes around the logo, with the top and bottom
         // leading. Keep squeezing through the last fade frame: no hold.
         const closeStart=1905, closeDuration=345, huggingSize=width*1.42;
@@ -187,7 +201,7 @@
       window.addEventListener('orientationchange',finish,opt);
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finish();},opt);
       motion.addEventListener?.('change',finish,opt);
-      timeout=setTimeout(finish,usePortal?3240:2450);
+      timeout=setTimeout(finish,usePortal?3500:2450);
       return true;
     } catch { finish(); return false; }
   };
