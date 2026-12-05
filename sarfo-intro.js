@@ -99,13 +99,14 @@
         // gradient stays visible until the replacement frame is painted.
         const entry=1600, exitAt=2600, duration=440;
         const dx=76*width/336,dy=44*width/336, dotR=20*width/336;
-        const fullRadius=Math.hypot(cx,cy)+4;
+        const pinX=cx+dx,pinY=cy-20+dy;
+        const fullRadius=Math.hypot(Math.max(pinX,vw-pinX),Math.max(pinY,vh-pinY))+4;
         const smooth=t=>t*t*(3-2*t);
         const limit=t=>Math.max(0,Math.min(1,t));
         const sample=t=>{
-          const move=smooth(t), x=cx+dx*(1-move),y=cy+(dy-20)*(1-move);
+          const move=smooth(t);
           const radius=dotR+(fullRadius-dotR)*move**1.45;
-          return{x,y,radius};
+          return{radius,open:smooth(limit((t-.04)/.20))};
         };
         ctx.setTransform(density,0,0,density,0,0);
         const diagonal=(vw+vh)*overscan/4;
@@ -121,7 +122,7 @@
         animatePortal=()=>{
           if(done)return;
           const elapsed=finalAnimation.currentTime??0;
-          if(elapsed>=exitAt){
+          if(elapsed>=entry){
             try{
               const t=limit((elapsed-exitAt)/duration),f=sample(t);
               ctx.clearRect(0,0,portal.width/density,portal.height/density);
@@ -130,16 +131,22 @@
               ctx.fillStyle=gradient;
               ctx.fillRect(0,0,portal.width/density,portal.height/density);
               ctx.save();
-              ctx.translate(f.x,f.y);
+              ctx.translate(pinX,pinY);
               const z=f.radius/dotR*width/336;
               ctx.scale(z,z);ctx.translate(-332,-300);
               ctx.strokeStyle='#04231c';ctx.lineCap='round';ctx.lineJoin='round';
               ctx.lineWidth=36;ctx.stroke(shape);
               ctx.lineWidth=28;ctx.stroke(band);
               ctx.restore();
-              ctx.globalCompositeOperation='destination-out';
-              ctx.beginPath();ctx.arc(f.x,f.y,f.radius,0,2*Math.PI);ctx.fill();
-              ctx.globalCompositeOperation='source-over';
+              // The solid dot scales with the wallet before the same pixels
+              // become the aperture, always anchored at its original center.
+              ctx.beginPath();ctx.arc(pinX,pinY,f.radius,0,2*Math.PI);
+              if(f.open<1){ctx.fillStyle='#04231c';ctx.fill();}
+              if(f.open>0){
+                ctx.globalCompositeOperation='destination-out';
+                ctx.globalAlpha=f.open;ctx.fill();
+                ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+              }
               if(!painted){
                 painted=true;portal.style.display='block';
                 backdrop.style.visibility='hidden';rotor.style.visibility='hidden';
