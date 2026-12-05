@@ -30,7 +30,7 @@
     const density=Math.min(Math.max(window.devicePixelRatio||1,1),1.25);
     if(usePortal){
       portal.width=Math.ceil(vw*density);portal.height=Math.ceil(vh*density);
-      portal.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none';
+      portal.style.cssText=`position:absolute;left:0;top:0;width:${vw}px;height:${vh}px;display:none`;
     }
     const rotor = document.createElement('div');
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
@@ -41,7 +41,8 @@
     if(usePortal)layer.append(portal);
     layer.append(rotor);
     const word = document.createElement('div');
-    const wordWidth=width*.96,wordTop=cy-20+height/2+23;
+    // Use the actual painted bottom of the wallet (364 + 18 SVG units).
+    const wordWidth=width*.96,wordTop=cy-20+(382-256)*width/336+Math.max(25,width*.24);
     word.style.cssText='position:absolute;transform:translateX(-50%);will-change:opacity';
     Object.assign(word.style,{left:cx+'px',top:wordTop+'px',width:wordWidth+'px',height:wordWidth*32/156+'px'});
     const letterPaths=['M23 6Q20 3 12 3Q4 3 4 10Q4 14 13 16Q23 18 23 23Q23 29 13 29Q6 29 2 25', 'M33 29L44 3L55 29M37 21H51', 'M65 29V3H75Q85 3 85 10Q85 17 75 17H65M75 17L86 29', 'M97 29V3H118M97 15H114', 'M153 16C153 8 148 3 141 3C134 3 129 8 129 16C129 24 134 29 141 29C148 29 153 24 153 16Z'];
@@ -99,7 +100,8 @@
       if(usePortal){
         // Draw the hole with Canvas 2D, not an SVG mask. The original CSS
         // gradient stays visible until the replacement frame is painted.
-        const entry=1600, exitAt=letterStart+(letters.length-1)*letterStagger+letterDuration+1000, duration=440;
+        const entry=1600, settled=letterStart+(letters.length-1)*letterStagger+letterDuration;
+        const exitAt=settled+1000,duration=440;
         const dx=76*width/336,dy=44*width/336, dotR=20*width/336;
         const pinX=cx+dx,pinY=cy-20+dy;
         const fullRadius=Math.hypot(Math.max(pinX,vw-pinX),Math.max(pinY,vh-pinY))+4;
@@ -124,7 +126,7 @@
         animatePortal=()=>{
           if(done)return;
           const elapsed=finalAnimation.currentTime??0;
-          if(elapsed>=entry){
+          if(elapsed>=settled){
             try{
               const t=limit((elapsed-exitAt)/duration),f=sample(t);
               ctx.clearRect(0,0,portal.width/density,portal.height/density);
@@ -140,9 +142,9 @@
               ctx.lineWidth=36;ctx.stroke(shape);
               ctx.lineWidth=28;ctx.stroke(band);
               ctx.restore();
-              if(elapsed>=exitAt){
-                // Put the name in the very same camera transform as the
-                // wallet. Its gap grows with the artwork, never overlaps.
+              {
+                // Draw both parts on the same surface throughout the hold
+                // and zoom, so iOS cannot offset them on separate layers.
                 ctx.save();ctx.translate(pinX,pinY);
                 const camera=f.radius/dotR;
                 ctx.scale(camera,camera);
@@ -150,7 +152,6 @@
                 ctx.scale(wordWidth/156,wordWidth/156);
                 ctx.strokeStyle='#04231c';ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=4.1;
                 namePaths.forEach(path=>ctx.stroke(path));ctx.restore();
-                word.style.visibility='hidden';
               }
               // The solid dot scales with the wallet before the same pixels
               // become the aperture, always anchored at its original center.
@@ -163,7 +164,7 @@
               }
               if(!painted){
                 painted=true;portal.style.display='block';
-                backdrop.style.visibility='hidden';rotor.style.visibility='hidden';
+                backdrop.style.visibility='hidden';rotor.style.visibility='hidden';word.style.visibility='hidden';
               }
               if(t===1){finish();return;}
             }catch{finish();return;}
