@@ -1,4 +1,4 @@
-const CACHE='sarfo-beta-shell-v2';
+const CACHE='sarfo-beta-shell-v3';
 const FILES=['./','./index.html','./style.css','./model.js','./app.js','./sarfo-intro.js','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
