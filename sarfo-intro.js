@@ -85,16 +85,27 @@
       const flight=run(rotor,frames,2250,0,'linear');
       letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
       run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
-      // The backdrop follows the mark to the viewport center. Fade the
-      // entire composition as one surface, independent of the page behind it.
-      const closeStart=1945,closeDuration=305, smooth=t=>t*t*(3-2*t);
-      const closeFrames=Array.from({length:23},(_,i)=>{
-        const t=i/22, follow=smooth(t),[,y]=samplePose((closeStart+closeDuration*t)/2250);
-        const w=overscan+follow*(width*1.7/vw-overscan),h=overscan+follow*(width*1.7/vh-overscan);
-        return{offset:t,transform:`translate3d(0,${fixed(follow*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
+      // Gather the tall sheet in two axes, around the mark rather than
+      // just scaling it down: top/bottom close first, then the sides catch up.
+      const closeStart=1905,closeDuration=280;
+      const smooth=(t)=>{const v=Math.max(0,Math.min(1,t));return v*v*(3-2*v);};
+      const huggingSize=width*1.42;
+      const closeFrames=Array.from({length:29},(_,i)=>{
+        const t=i/28;
+        const vertical=smooth(t/.74),horizontal=smooth((t-.12)/.88);
+        const [,y]=samplePose((closeStart+closeDuration*t)/2250);
+        const w=overscan+horizontal*(huggingSize/vw-overscan);
+        const h=overscan+vertical*(huggingSize/vh-overscan);
+        return{offset:t,transform:`translate3d(0,${fixed(smooth(t/.7)*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
       });
-      run(backdrop,closeFrames,closeDuration,closeStart,'linear');
-      run(layer,[{opacity:1},{opacity:0}],232,2018,'ease-in-out');
+      // Finish the hug while it is still visible; the last 65ms stay anchored
+      // to the mark as it settles, then both finish the same crossfade.
+      // One transform track, including the brief settle, removes any seam.
+      const finishSpan=2250-closeStart;
+      const framesWithSettle=closeFrames.map(k=>({...k,offset:k.offset*closeDuration/finishSpan}));
+      framesWithSettle.push({offset:1,transform:`translate3d(0,0px,0) scale(${fixed(huggingSize/vw)},${fixed(huggingSize/vh)})`});
+      run(backdrop,framesWithSettle,finishSpan,closeStart,'linear');
+      run(layer,[{opacity:1},{opacity:0}],145,2105,'ease-in-out');
       // Mount only when the first-frame transforms and SVG strokes are ready.
       document.documentElement.dataset.sarfoIntroRunning='';
       document.body.append(layer); mounted=true;
