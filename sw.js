@@ -1,5 +1,5 @@
-const CACHE='sarfo-beta-shell-v4.8.10';
-const FILES=['./','./index.html','./style.css?v=4.8.10','./model.js?v=4.8.10','./app.js?v=4.8.10','./sarfo-intro.js?v=4.8.10','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='sarfo-beta-shell-v4.8.11';
+const FILES=['./','./index.html','./style.css?v=4.8.11','./model.js?v=4.8.11','./app.js?v=4.8.11','./sarfo-intro.js?v=4.8.11','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
 async function refreshShell(){
  const cache=await caches.open(CACHE);

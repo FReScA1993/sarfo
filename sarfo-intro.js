@@ -12,7 +12,7 @@
     layer.setAttribute('aria-hidden','true');
     layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647';
     const backdrop = document.createElement('div');
-    backdrop.style.cssText='position:absolute;inset:0;background:linear-gradient(135deg,#2fe0a5,#0ea5e9)';
+    backdrop.style.cssText='position:absolute;inset:0;background:linear-gradient(135deg,#2fe0a5,#0ea5e9);will-change:opacity';
     const rotor = document.createElement('div');
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
@@ -20,7 +20,7 @@
     layer.append(backdrop,rotor); document.body.append(layer); document.documentElement.dataset.sarfoIntroRunning='';
     const word = document.createElement('div');
     const wordWidth=width*.96;
-    word.style.cssText='position:absolute;transform:translateX(-50%)';
+    word.style.cssText='position:absolute;transform:translateX(-50%);will-change:opacity';
     Object.assign(word.style,{left:cx+'px',top:cy-20+height/2+19+'px',width:wordWidth+'px',height:wordWidth*32/156+'px'});
     word.innerHTML='<svg viewBox="0 0 156 32" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#04231c" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M23 6Q20 3 12 3Q4 3 4 10Q4 14 13 16Q23 18 23 23Q23 29 13 29Q6 29 2 25"/><path pathLength="1" d="M33 29L44 3L55 29M37 21H51"/><path pathLength="1" d="M65 29V3H75Q85 3 85 10Q85 17 75 17H65M75 17L86 29"/><path pathLength="1" d="M97 29V3H118M97 15H114"/><path pathLength="1" d="M153 16C153 8 148 3 141 3C134 3 129 8 129 16C129 24 134 29 141 29C148 29 153 24 153 16Z"/></g></svg>';
     layer.append(word);
@@ -33,7 +33,7 @@
     function finish(){
       if(done) return;
       done=true; clearTimeout(timeout); controller.abort();
-      jobs.forEach(j=>j.cancel()); layer.remove(); delete document.documentElement.dataset.sarfoIntroRunning; onDone?.();
+      delete document.documentElement.dataset.sarfoIntroRunning; layer.remove(); jobs.forEach(j=>j.cancel()); onDone?.();
     }
     function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)'){
       const a=el.animate(frames,{duration,delay,easing,fill:'both'});
@@ -44,18 +44,51 @@
       run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
       const dx=rect.left+rect.width/2-cx, dy=rect.top+rect.height/2-cy+20;
-      const pose=(x,y,ry,rx,rz,sx,sy=sx)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${sx},${sy})`;
-      // One uninterrupted transform, including the final docking motion.
-      const flight=run(rotor,[
-        {transform:pose(width*.22,height*.19,-34,15,-15,4.1),offset:0,easing:'cubic-bezier(.24,.15,.55,.75)'},
-        {transform:pose(width*.04,height*.07,-19,6,-7,2.34),offset:.31,easing:'cubic-bezier(.22,.30,.65,.77)'},
-        {transform:pose(dx*.06,dy*.045,-2,1,-1,1.13),offset:.64,easing:'cubic-bezier(.33,.31,.63,.64)'},
-        {transform:pose(dx*.39,dy*.39,0,0,0,.78),offset:.81,easing:'cubic-bezier(.21,.32,.42,1)'},
-        {transform:pose(dx,dy,0,0,0,rect.width/width,rect.height/height),offset:1}
-      ],2250,0,'linear');
+      const sx=rect.width/width, sy=rect.height/height;
+      const pose=(x,y,ry,rx,rz,w,h)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${w},${h})`;
+      // Original poses and timing landmarks. Share tangents across segments so
+      // a change in easing cannot introduce a speed snap between two poses.
+      const stops=[0,.31,.64,.81,1],poses=[
+        [width*.22,height*.19,-34,15,-15,4.1,4.1],
+        [width*.04,height*.07,-19,6,-7,2.34,2.34],
+        [dx*.06,dy*.045,-2,1,-1,1.13,1.13],
+        [dx*.39,dy*.39,0,0,0,.78,.78],
+        [dx,dy,0,0,0,sx,sy]
+      ];
+      const h=stops.slice(1).map((t,i)=>t-stops[i]);
+      const tangents=poses[0].map((_,k)=>{
+        const slopes=h.map((span,i)=>(poses[i+1][k]-poses[i][k])/span);
+        return [slopes[0],...slopes.slice(1).map((b,i)=>{const a=slopes[i];if(a*b<=0)return 0;
+          const w1=2*h[i+1]+h[i],w2=h[i+1]+2*h[i];return (w1+w2)/(w1/a+w2/b);
+        }),0];
+      });
+      const offsets=[...new Set([...stops,...Array.from({length:61},(_,i)=>i/60)])].sort((a,b)=>a-b);
+      const frames=offsets.map(offset=>{
+        const exact=stops.indexOf(offset);
+        if(exact>=0)return{offset,transform:pose(...poses[exact])};
+        const i=stops.findIndex(t=>t>offset)-1,q=(offset-stops[i])/h[i],q2=q*q,q3=q2*q;
+        const values=poses[i].map((v,k)=>(2*q3-3*q2+1)*v+(q3-2*q2+q)*h[i]*tangents[k][i]+(-2*q3+3*q2)*poses[i+1][k]+(q3-q2)*h[i]*tangents[k][i+1]);
+        return{offset,transform:pose(...values.map(n=>Number(n.toFixed(5))))};
+      });
+
+      // Only at the handoff, match the destination tile so the dark mark
+      // does not fade into the dark screen while the backdrop recedes.
+      const tile=target.getTileRect?.();
+      if(tile?.width&&tile?.height){
+        const landing=document.createElement('div');
+        Object.assign(landing.style,{
+          position:'absolute',left:`${(tile.left-rect.left)/sx}px`,top:`${(tile.top-rect.top)/sy}px`,
+          width:`${tile.width/sx}px`,height:`${tile.height/sy}px`,
+          borderRadius:`${(target.getTileRadius?.()||16)/sx}px`,
+          background:'linear-gradient(135deg,#2fe0a5,#0ea5e9)',opacity:'0',willChange:'opacity'
+        });
+        rotor.prepend(landing);
+        run(landing,[{opacity:0},{opacity:1}],345,1905);
+      }
+      const flight=run(rotor,frames,2250,0,'linear');
       letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
       run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
-      run(backdrop,[{opacity:1},{opacity:0}],425,1810);
+      run(backdrop,[{opacity:1},{opacity:0}],345,1905);
       flight.onfinish=finish;
       const opt={capture:true,passive:true,signal:controller.signal};
       for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
