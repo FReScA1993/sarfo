@@ -337,3 +337,8 @@ body.light .item .sub .item-note{color:#087654}
 
 .sublist .groupmeta{padding-inline:4px}
 .sublist>.item{background:color-mix(in srgb,var(--panel2) 22%,transparent)}
+
+/* A home-only wordmark sits under the icon without taking header-grid width. */
+.top2 .brand{position:relative}
+.top2 .brandword.brandword--home{display:block;visibility:visible;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);line-height:1;font-size:11px;letter-spacing:0;white-space:nowrap}
+html[data-sarfo-intro-running] .top2 .brandword.brandword--home{visibility:hidden}
