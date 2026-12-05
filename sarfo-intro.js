@@ -43,30 +43,27 @@
       run(body,[{strokeDashoffset:.95},{strokeDashoffset:0}],1110);
       run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
-      const rest='translate(0px,0px) scale(1,1)';
-      const approach=run(rotor,[
-        {transform:'translate(22%,19%) perspective(400px) rotateY(-34deg) rotateX(15deg) rotateZ(-15deg) scale(4.1)',offset:0,easing:'cubic-bezier(.30,.12,.15,1)'},
-        {transform:'translate(-14%,8%) perspective(400px) rotateY(-19deg) rotateZ(-7deg) scale(2.25)',offset:.33,easing:'cubic-bezier(.22,.55,.22,1)'},
-        {transform:rest,offset:.68},
-        {transform:rest,offset:1}
-      ],1900,0,'linear');
-      letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],330,870+k*92));
-      approach.onfinish=()=>{
-        if(done)return;
-        try {
-          const latest=target.getBoundingClientRect(), r=latest.width&&latest.height?latest:rect;
-          const dx=r.left+r.width/2-cx, dy=r.top+r.height/2-cy+20;
-          run(rotor,[{transform:rest},{transform:'translate('+dx+'px,'+dy+'px) scale('+r.width/width+','+r.height/height+')'}],580,0,'cubic-bezier(.48,0,.18,1)').onfinish=finish;
-          run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-16px) scale(.9)',opacity:0}],385);
-          run(backdrop,[{opacity:1},{opacity:0}],520,60);
-        }catch{finish();}
-      };
+      const dx=rect.left+rect.width/2-cx, dy=rect.top+rect.height/2-cy+20;
+      const pose=(x,y,ry,rx,rz,sx,sy=sx)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${sx},${sy})`;
+      // One uninterrupted transform, including the final docking motion.
+      const flight=run(rotor,[
+        {transform:pose(width*.22,height*.19,-34,15,-15,4.1),offset:0,easing:'cubic-bezier(.24,.15,.55,.75)'},
+        {transform:pose(width*.04,height*.07,-19,6,-7,2.34),offset:.31,easing:'cubic-bezier(.22,.30,.65,.77)'},
+        {transform:pose(dx*.06,dy*.045,-2,1,-1,1.13),offset:.64,easing:'cubic-bezier(.33,.31,.63,.64)'},
+        {transform:pose(dx*.39,dy*.39,0,0,0,.78),offset:.81,easing:'cubic-bezier(.21,.32,.42,1)'},
+        {transform:pose(dx,dy,0,0,0,rect.width/width,rect.height/height),offset:1}
+      ],2250,0,'linear');
+      letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
+      run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
+      run(backdrop,[{opacity:1},{opacity:0}],425,1810);
+      flight.onfinish=finish;
       const opt={capture:true,passive:true,signal:controller.signal};
       for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
       window.addEventListener('pagehide',finish,opt);
+      window.addEventListener('orientationchange',finish,opt);
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finish();},opt);
       motion.addEventListener?.('change',finish,opt);
-      timeout=setTimeout(finish,2750);
+      timeout=setTimeout(finish,2450);
       return true;
     } catch { finish(); return false; }
   };
