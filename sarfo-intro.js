@@ -9,25 +9,17 @@
     const layer = document.createElement('div');
     layer.dataset.sarfoIntro = '';
     layer.setAttribute('aria-hidden','true');
-    layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647;will-change:opacity';
+    layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647';
     const backdrop = document.createElement('div');
-    backdrop.style.cssText='position:absolute;inset:0;background:linear-gradient(135deg,#2fe0a5,#0ea5e9);will-change:transform,opacity;transform-origin:center';
-    // A fourth-order superellipse (x^4 + y^4 = 1), not a radius on a
-    // rectangle. Overscan keeps its soft corners outside the initial viewport.
-    const overscan=1.22;
-    const squircle=Array.from({length:128},(_,i)=>{
-      const a=i*Math.PI/64, x=Math.cos(a), y=Math.sin(a);
-      const edge=v=>(50+50*Math.sign(v)*Math.sqrt(Math.abs(v))).toFixed(3)+'%';
-      return edge(x)+' '+edge(y);
-    }).join(',');
-    const clip=`polygon(${squircle})`;
-    backdrop.style.clipPath=clip;
-    backdrop.style.webkitClipPath=clip;
-    backdrop.style.transform=`scale(${overscan})`;
+    backdrop.style.cssText='position:absolute;inset:0';
+    // A luminance mask reveals the real page, not a colored circle over it.
+    const diagonal=(vw+vh)/4;
+    backdrop.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="sarfo-splash-gradient" gradientUnits="userSpaceOnUse" x1="${cx-diagonal}" y1="${cy-diagonal}" x2="${cx+diagonal}" y2="${cy+diagonal}"><stop stop-color="#2fe0a5"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient><mask id="sarfo-splash-iris" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="${vw}" height="${vh}" style="mask-type:luminance"><rect width="${vw}" height="${vh}" fill="#fff"/><circle data-iris r="1" fill="#000" opacity="0" style="transform-box:view-box;transform-origin:0px 0px"/></mask></defs><rect width="${vw}" height="${vh}" fill="url(#sarfo-splash-gradient)" mask="url(#sarfo-splash-iris)"/></svg>`;
+    const aperture=backdrop.querySelector('[data-iris]');
     const rotor = document.createElement('div');
-    rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
+    rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform,opacity';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
-    rotor.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:.95" d="M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z" stroke-width="36"/><path pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1" d="M128 260L386 201" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c" opacity="0"/></svg>';
+    rotor.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:.95" d="M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z" stroke-width="36"/><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0" d="M128 260L386 201" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c" opacity="0"/></svg>';
     layer.append(backdrop,rotor);
     const word = document.createElement('div');
     const wordWidth=width*.96;
@@ -36,9 +28,9 @@
     word.innerHTML='<svg viewBox="0 0 156 32" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#04231c" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M23 6Q20 3 12 3Q4 3 4 10Q4 14 13 16Q23 18 23 23Q23 29 13 29Q6 29 2 25"/><path pathLength="1" d="M33 29L44 3L55 29M37 21H51"/><path pathLength="1" d="M65 29V3H75Q85 3 85 10Q85 17 75 17H65M75 17L86 29"/><path pathLength="1" d="M97 29V3H118M97 15H114"/><path pathLength="1" d="M153 16C153 8 148 3 141 3C134 3 129 8 129 16C129 24 134 29 141 29C148 29 153 24 153 16Z"/></g></svg>';
     layer.append(word);
     const letters=[...word.querySelectorAll('path')];
-    letters.forEach(p=>{p.style.strokeDasharray='1';p.style.strokeDashoffset='1';});
+    letters.forEach(p=>{p.style.strokeDasharray='1 2';p.style.strokeDashoffset='1';});
     const [body, strap, dot] = rotor.querySelectorAll('path,circle');
-    for(const p of [body,strap]) p.style.strokeDasharray='1';
+    for(const p of [body,strap]) p.style.strokeDasharray='1 2';
     const jobs=[], controller=new AbortController();
     let done=false, mounted=false, timeout;
     function finish(){
@@ -47,23 +39,25 @@
       if(mounted){delete document.documentElement.dataset.sarfoIntroRunning; layer.remove();}
       jobs.forEach(j=>j.cancel()); onDone?.();
     }
-    function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)'){
-      const a=el.animate(frames,{duration,delay,easing,fill:'both'});
+    function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)',fill='both'){
+      const a=el.animate(frames,{duration,delay,easing,fill});
       jobs.push(a); return a;
     }
     try {
       run(body,[{strokeDashoffset:.95},{strokeDashoffset:0}],1110);
-      run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
+      // A longer gap and an explicitly hidden initial stroke prevent a
+      // round cap appearing at the distant end before the line is drawn.
+      run(strap,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:.96,opacity:1,offset:.08},{strokeDashoffset:0,opacity:1}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
       const pose=(x,y,ry,rx,rz,w,h)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${w},${h})`;
       // Original poses and timing landmarks. Share tangents across segments so
       // a change in easing cannot introduce a speed snap between two poses.
-      const stops=[0,.31,.64,.81,1],poses=[
+      const settle=1600,hold=1000,exitAt=settle+hold,exitDuration=470;
+      const stops=[0,.31*2250/settle,.86,1],poses=[
         [width*.22,height*.19,-34,15,-15,4.1,4.1],
         [width*.04,height*.07,-19,6,-7,2.34,2.34],
         [0,0,-2,1,-1,1.13,1.13],
-        [0,8,0,0,0,.97,.97],
-        [0,20,0,0,0,.76,.76]
+        [0,0,0,0,0,1,1]
       ];
       const h=stops.slice(1).map((t,i)=>t-stops[i]);
       const tangents=poses[0].map((_,k)=>{
@@ -82,36 +76,37 @@
       const fixed=n=>Number(n.toFixed(5));
       const frames=offsets.map(offset=>({offset,transform:pose(...samplePose(offset).map(fixed))}));
 
-      const flight=run(rotor,frames,2250,0,'linear');
+      run(rotor,frames,settle,0,'linear');
       letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
-      run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
-      // Gather in both axes around the logo, with the top and bottom
-      // leading. Keep squeezing through the last fade frame: no hold.
-      const closeStart=1905, closeDuration=345, huggingSize=width*1.42;
-      const smooth=t=>t*t*(3-2*t);
-      const closeFrames=Array.from({length:36},(_,i)=>{
-        const t=i/35, progress=t+.17*Math.sin(Math.PI*t);
-        const vertical=1-(1-progress**1.25)**4;
-        const horizontal=smooth(Math.max(0,(progress-.12)/.88));
-        const [,y]=samplePose((closeStart+closeDuration*t)/2250);
-        const squeeze=1-.11*t**3;
-        const w=squeeze*(overscan+horizontal*(huggingSize/vw-overscan));
-        const h=squeeze*(overscan+vertical*(huggingSize/vh-overscan));
-        return{offset:t,transform:`translate3d(0,${fixed(smooth(t)*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
-      });
-      run(backdrop,closeFrames,closeDuration,closeStart,'linear');
-      run(layer,[{opacity:1},{opacity:0}],145,2105,'ease-in-out');
+      run(word,[{opacity:1},{opacity:0}],140,exitAt,'ease-out');
+
+      // Center the camera on the actual ink dot in the original viewBox.
+      const dotX=(332-256)*width/336, dotY=(300-256)*width/336, dotRadius=20*width/336;
+      const fullRadius=Math.hypot(cx,cy)+4;
+      const zoomFrames=[],irisFrames=[];
+      for(let i=0;i<=40;i++){
+        const t=i/40, ease=t*t*(3-2*t);
+        const towardCenter=ease, moveX=-dotX*towardCenter, moveY=(20-dotY)*towardCenter;
+        const radius=dotRadius+(fullRadius-dotRadius)*ease;
+        const zoom=radius/dotRadius;
+        irisFrames.push({offset:t,opacity:1,transform:`translate(${fixed(cx+dotX+moveX)}px,${fixed(cy-20+dotY+moveY)}px) scale(${fixed(radius)})`});
+        const alpha=1-Math.min(1,Math.max(0,(t-.08)/.28));
+        zoomFrames.push({offset:t,opacity:alpha,transform:pose(fixed(moveX+(1-zoom)*dotX),fixed(moveY+(1-zoom)*dotY),0,0,0,fixed(zoom),fixed(zoom))});
+      }
+      run(dot,[{opacity:0},{opacity:0}],exitDuration,exitAt,'linear','forwards');
+      run(rotor,zoomFrames,exitDuration,exitAt,'linear','forwards');
+      const iris=run(aperture,irisFrames,exitDuration,exitAt,'linear','forwards');
       // Mount only when the first-frame transforms and SVG strokes are ready.
       document.documentElement.dataset.sarfoIntroRunning='';
       document.body.append(layer); mounted=true;
-      flight.onfinish=finish;
+      iris.onfinish=finish;
       const opt={capture:true,passive:true,signal:controller.signal};
       for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
       window.addEventListener('pagehide',finish,opt);
       window.addEventListener('orientationchange',finish,opt);
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finish();},opt);
       motion.addEventListener?.('change',finish,opt);
-      timeout=setTimeout(finish,2450);
+      timeout=setTimeout(finish,exitAt+exitDuration+200);
       return true;
     } catch { finish(); return false; }
   };
