@@ -17,7 +17,7 @@
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
     rotor.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:.95" d="M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z" stroke-width="36"/><path pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1" d="M128 260L386 201" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c" opacity="0"/></svg>';
-    layer.append(backdrop,rotor); document.body.append(layer); document.documentElement.dataset.sarfoIntroRunning='';
+    layer.append(backdrop,rotor);
     const word = document.createElement('div');
     const wordWidth=width*.96;
     word.style.cssText='position:absolute;transform:translateX(-50%);will-change:opacity';
@@ -29,11 +29,12 @@
     const [body, strap, dot] = rotor.querySelectorAll('path,circle');
     for(const p of [body,strap]) p.style.strokeDasharray='1';
     const jobs=[], controller=new AbortController();
-    let done=false, timeout;
+    let done=false, mounted=false, timeout;
     function finish(){
       if(done) return;
       done=true; clearTimeout(timeout); controller.abort();
-      delete document.documentElement.dataset.sarfoIntroRunning; layer.remove(); jobs.forEach(j=>j.cancel()); onDone?.();
+      if(mounted){delete document.documentElement.dataset.sarfoIntroRunning; layer.remove();}
+      jobs.forEach(j=>j.cancel()); onDone?.();
     }
     function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)'){
       const a=el.animate(frames,{duration,delay,easing,fill:'both'});
@@ -44,7 +45,9 @@
       run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
       const dx=rect.left+rect.width/2-cx, dy=rect.top+rect.height/2-cy+20;
-      const sx=rect.width/width, sy=rect.height/height;
+      // The header's square SVG preserves its viewBox aspect ratio. Land at
+      // the same visible size, not the full height of its square container.
+      const scale=Math.min(rect.width/width,rect.height/height);
       const pose=(x,y,ry,rx,rz,w,h)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${w},${h})`;
       // Original poses and timing landmarks. Share tangents across segments so
       // a change in easing cannot introduce a speed snap between two poses.
@@ -53,7 +56,7 @@
         [width*.04,height*.07,-19,6,-7,2.34,2.34],
         [dx*.06,dy*.045,-2,1,-1,1.13,1.13],
         [dx*.39,dy*.39,0,0,0,.78,.78],
-        [dx,dy,0,0,0,sx,sy]
+        [dx,dy,0,0,0,scale,scale]
       ];
       const h=stops.slice(1).map((t,i)=>t-stops[i]);
       const tangents=poses[0].map((_,k)=>{
@@ -78,13 +81,13 @@
       if(tile?.width&&tile?.height){
         const landing=document.createElement('div');
         Object.assign(landing.style,{
-          position:'absolute',left:`${(tile.left-rect.left)/sx}px`,top:`${(tile.top-rect.top)/sy}px`,
-          width:`${tile.width/sx}px`,height:`${tile.height/sy}px`,
-          borderRadius:`${(target.getTileRadius?.()||16)/sx}px`,
+          position:'absolute',left:`${width/2+(tile.left-(rect.left+rect.width/2))/scale}px`,top:`${height/2+(tile.top-(rect.top+rect.height/2))/scale}px`,
+          width:`${tile.width/scale}px`,height:`${tile.height/scale}px`,
+          borderRadius:`${(target.getTileRadius?.()||16)/scale}px`,
           background:'linear-gradient(135deg,#2fe0a5,#0ea5e9)',opacity:'0',willChange:'opacity'
         });
         rotor.prepend(landing);
-        run(landing,[{opacity:0},{opacity:1}],345,1905);
+        run(landing,[{opacity:0},{opacity:1}],270,1905,'ease-in-out');
       }
       const flight=run(rotor,frames,2250,0,'linear');
       letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
@@ -93,12 +96,16 @@
       const centerX=targetTile.left+targetTile.width/2-cx,
         centerY=targetTile.top+targetTile.height/2-cy;
       const closeFrames=Array.from({length:23},(_,i)=>{
-        const t=i/22, follow=t*t*(3-2*t),[x,y]=samplePose((1905+345*t)/2250);
+        const t=i/22, smooth=v=>v*v*(3-2*v), follow=smooth(t),
+            fade=Math.min(1,Math.max(0,(t-.28)/.66)),[x,y]=samplePose((1905+345*t)/2250);
         const tx=follow*(x+follow*(centerX-dx)),ty=follow*(y-20+follow*(centerY-(dy-20)));
         const w=1+follow*(targetTile.width/innerWidth-1),q=1+follow*(targetTile.height/innerHeight-1);
-        return{offset:t,transform:`translate3d(${fixed(tx)}px,${fixed(ty)}px,0) scale(${fixed(w)},${fixed(q)})`,opacity:1-Math.max(0,(t-.84)/.16)};
+        return{offset:t,transform:`translate3d(${fixed(tx)}px,${fixed(ty)}px,0) scale(${fixed(w)},${fixed(q)})`,opacity:1-smooth(fade)};
       });
       run(backdrop,closeFrames,345,1905,'linear');
+      // Mount only when the first-frame transforms and SVG strokes are ready.
+      document.documentElement.dataset.sarfoIntroRunning='';
+      document.body.append(layer); mounted=true;
       flight.onfinish=finish;
       const opt={capture:true,passive:true,signal:controller.signal};
       for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
