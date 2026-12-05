@@ -287,9 +287,6 @@ body.dirty .shell{padding-bottom:calc(92px + var(--safe) + var(--dirtyh,0px) + v
 @media (max-height:640px){.dirtybar{padding:8px 10px;gap:6px;font-size:11px}.dirtybar button{min-height:38px;font-size:11px;padding:4px 6px;white-space:normal;line-height:1.15}}
 .sheet .actions{position:sticky;bottom:calc(-1 * (20px + var(--safe)));z-index:2;background:var(--panel);padding:10px 0 calc(20px + var(--safe));margin-top:12px;box-shadow:0 -10px 14px -10px #00000040}
 
-/* Keep the header mark hidden through a render during the splash. */
-html[data-sarfo-intro-running] .top2 .logo2 .mark,
-html[data-sarfo-intro-running] .top2 .brandword{visibility:hidden}
 .item .sub .item-note{color:#52e2ad;font-weight:700}
 body.light .item .sub .item-note{color:#087654}
 
@@ -341,4 +338,4 @@ body.light .item .sub .item-note{color:#087654}
 /* A home-only wordmark sits under the icon without taking header-grid width. */
 .top2 .brand{position:relative}
 .top2 .brandword.brandword--home{display:block;visibility:visible;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);line-height:1;font-size:11px;letter-spacing:0;white-space:nowrap}
-html[data-sarfo-intro-running] .top2 .brandword.brandword--home{visibility:hidden}
+

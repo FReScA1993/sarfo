@@ -1,16 +1,15 @@
 (() => {
-  window.sarfoIntro = (target = document.querySelector('.logo2 .mark'), onDone) => {
+  window.sarfoIntro = (onDone) => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    if (!target || !Element.prototype.animate || motion.matches ||
+    if (!Element.prototype.animate || motion.matches ||
         document.visibilityState === 'hidden' || document.querySelector('[data-sarfo-intro]')) return false;
-    const rect = target.getBoundingClientRect();
-    if (!rect.width || !rect.height || rect.bottom < 0 || rect.top > innerHeight) return false;
-    const cx = innerWidth/2, cy = innerHeight/2;
-    const width = Math.min(innerWidth*.29, 118), height = width*248/336;
+    const vw=innerWidth, vh=innerHeight, cx=vw/2, cy=vh/2;
+    const width=Math.min(vw*.29,vh*.23,118), height=width*248/336;
+    if(width<=0)return false;
     const layer = document.createElement('div');
     layer.dataset.sarfoIntro = '';
     layer.setAttribute('aria-hidden','true');
-    layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647';
+    layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647;will-change:opacity';
     const backdrop = document.createElement('div');
     backdrop.style.cssText='position:absolute;inset:0;background:linear-gradient(135deg,#2fe0a5,#0ea5e9);will-change:transform,opacity;transform-origin:center';
     const rotor = document.createElement('div');
@@ -44,19 +43,15 @@
       run(body,[{strokeDashoffset:.95},{strokeDashoffset:0}],1110);
       run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
-      const dx=rect.left+rect.width/2-cx, dy=rect.top+rect.height/2-cy+20;
-      // The header's square SVG preserves its viewBox aspect ratio. Land at
-      // the same visible size, not the full height of its square container.
-      const scale=Math.min(rect.width/width,rect.height/height);
       const pose=(x,y,ry,rx,rz,w,h)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${w},${h})`;
       // Original poses and timing landmarks. Share tangents across segments so
       // a change in easing cannot introduce a speed snap between two poses.
       const stops=[0,.31,.64,.81,1],poses=[
         [width*.22,height*.19,-34,15,-15,4.1,4.1],
         [width*.04,height*.07,-19,6,-7,2.34,2.34],
-        [dx*.06,dy*.045,-2,1,-1,1.13,1.13],
-        [dx*.39,dy*.39,0,0,0,.78,.78],
-        [dx,dy,0,0,0,scale,scale]
+        [0,0,-2,1,-1,1.13,1.13],
+        [0,8,0,0,0,.97,.97],
+        [0,20,0,0,0,.76,.76]
       ];
       const h=stops.slice(1).map((t,i)=>t-stops[i]);
       const tangents=poses[0].map((_,k)=>{
@@ -75,34 +70,19 @@
       const fixed=n=>Number(n.toFixed(5));
       const frames=offsets.map(offset=>({offset,transform:pose(...samplePose(offset).map(fixed))}));
 
-      // Only at the handoff, match the destination tile so the dark mark
-      // does not fade into the dark screen while the backdrop recedes.
-      const tile=target.getTileRect?.();
-      if(tile?.width&&tile?.height){
-        const landing=document.createElement('div');
-        Object.assign(landing.style,{
-          position:'absolute',left:`${width/2+(tile.left-(rect.left+rect.width/2))/scale}px`,top:`${height/2+(tile.top-(rect.top+rect.height/2))/scale}px`,
-          width:`${tile.width/scale}px`,height:`${tile.height/scale}px`,
-          borderRadius:`${(target.getTileRadius?.()||16)/scale}px`,
-          background:'linear-gradient(135deg,#2fe0a5,#0ea5e9)',opacity:'0',willChange:'opacity'
-        });
-        rotor.prepend(landing);
-        run(landing,[{opacity:0},{opacity:1}],270,1905,'ease-in-out');
-      }
       const flight=run(rotor,frames,2250,0,'linear');
       letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
       run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
-      const targetTile=tile?.width&&tile?.height?tile:rect;
-      const centerX=targetTile.left+targetTile.width/2-cx,
-        centerY=targetTile.top+targetTile.height/2-cy;
+      // The backdrop follows the mark to the viewport center. Fade the
+      // entire composition as one surface, independent of the page behind it.
+      const smooth=t=>t*t*(3-2*t);
       const closeFrames=Array.from({length:23},(_,i)=>{
-        const t=i/22, smooth=v=>v*v*(3-2*v), follow=smooth(t),
-            fade=Math.min(1,Math.max(0,(t-.28)/.66)),[x,y]=samplePose((1905+345*t)/2250);
-        const tx=follow*(x+follow*(centerX-dx)),ty=follow*(y-20+follow*(centerY-(dy-20)));
-        const w=1+follow*(targetTile.width/innerWidth-1),q=1+follow*(targetTile.height/innerHeight-1);
-        return{offset:t,transform:`translate3d(${fixed(tx)}px,${fixed(ty)}px,0) scale(${fixed(w)},${fixed(q)})`,opacity:1-smooth(fade)};
+        const t=i/22, follow=smooth(t),[,y]=samplePose((1905+345*t)/2250);
+        const w=1+follow*(width*1.7/vw-1),h=1+follow*(width*1.7/vh-1);
+        return{offset:t,transform:`translate3d(0,${fixed(follow*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
       });
       run(backdrop,closeFrames,345,1905,'linear');
+      run(layer,[{opacity:1},{opacity:0}],232,2018,'ease-in-out');
       // Mount only when the first-frame transforms and SVG strokes are ready.
       document.documentElement.dataset.sarfoIntroRunning='';
       document.body.append(layer); mounted=true;
