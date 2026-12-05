@@ -14,8 +14,15 @@
     backdrop.style.cssText='position:absolute;inset:0';
     // A luminance mask reveals the real page, not a colored circle over it.
     const diagonal=(vw+vh)/4;
-    backdrop.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="sarfo-splash-gradient" gradientUnits="userSpaceOnUse" x1="${cx-diagonal}" y1="${cy-diagonal}" x2="${cx+diagonal}" y2="${cy+diagonal}"><stop stop-color="#2fe0a5"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient><mask id="sarfo-splash-iris" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="${vw}" height="${vh}" style="mask-type:luminance"><rect width="${vw}" height="${vh}" fill="#fff"/><circle data-iris r="1" fill="#000" opacity="0" style="transform-box:view-box;transform-origin:0px 0px"/></mask></defs><rect width="${vw}" height="${vh}" fill="url(#sarfo-splash-gradient)" mask="url(#sarfo-splash-iris)"/></svg>`;
-    const aperture=backdrop.querySelector('[data-iris]');
+    const overscan=1.22;
+    const squircle=Array.from({length:128},(_,i)=>{
+      const a=i*Math.PI/64,x=Math.cos(a),y=Math.sin(a);
+      const edge=v=>(Math.sign(v)*Math.sqrt(Math.abs(v))).toFixed(5);
+      return edge(x)+','+edge(y);
+    }).join(' ');
+    const foldStart=`translate(${cx}px,${cy}px) scale(${vw*overscan/2},${vh*overscan/2})`;
+    backdrop.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="sarfo-splash-gradient" gradientUnits="userSpaceOnUse" x1="${cx-diagonal}" y1="${cy-diagonal}" x2="${cx+diagonal}" y2="${cy+diagonal}"><stop stop-color="#2fe0a5"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient><clipPath id="sarfo-splash-fold" clipPathUnits="userSpaceOnUse"><polygon data-fold points="${squircle}" style="transform-box:view-box;transform-origin:0px 0px;transform:${foldStart}"/></clipPath><mask id="sarfo-splash-iris" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="${vw}" height="${vh}" style="mask-type:luminance"><rect width="${vw}" height="${vh}" fill="#fff"/><circle data-iris r="1" fill="#000" opacity="0" style="transform-box:view-box;transform-origin:0px 0px"/></mask></defs><g mask="url(#sarfo-splash-iris)"><rect width="${vw}" height="${vh}" fill="url(#sarfo-splash-gradient)" clip-path="url(#sarfo-splash-fold)"/></g></svg>`;
+    const aperture=backdrop.querySelector('[data-iris]'), fold=backdrop.querySelector('[data-fold]');
     const rotor = document.createElement('div');
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform,opacity';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
@@ -83,11 +90,21 @@
       // Center the camera on the actual ink dot in the original viewBox.
       const dotX=(332-256)*width/336, dotY=(300-256)*width/336, dotRadius=20*width/336;
       const fullRadius=Math.hypot(cx,cy)+4;
-      const zoomFrames=[],irisFrames=[];
+      const zoomFrames=[],irisFrames=[],foldFrames=[];
+      const smooth=t=>t*t*(3-2*t);
       for(let i=0;i<=40;i++){
-        const t=i/40, ease=t*t*(3-2*t);
-        const towardCenter=ease, moveX=-dotX*towardCenter, moveY=(20-dotY)*towardCenter;
-        const radius=dotRadius+(fullRadius-dotRadius)*ease;
+        const t=i/40, ease=smooth(t);
+        const moveX=-dotX*ease, moveY=(20-dotY)*ease;
+        const radius=t<=.6
+          ? dotRadius+width*.12*smooth(t/.6)
+          : dotRadius+width*.12+(fullRadius-dotRadius-width*.12)*smooth((t-.6)/.4);
+        const horizontal=smooth(Math.max(0,(t-.13)/.87));
+        const vertical=smooth(t+.2*Math.sin(Math.PI*t));
+        const target=width*.72*(1-.08*t**3);
+        const w=vw*overscan/2*(1-horizontal)+target*horizontal;
+        const h=vh*overscan/2*(1-vertical)+target*vertical;
+        const gather=smooth(t);
+        foldFrames.push({offset:t,transform:`translate(${fixed(cx+gather*(dotX+moveX))}px,${fixed(cy+gather*(-20+dotY+moveY))}px) scale(${fixed(w)},${fixed(h)})`});
         const zoom=radius/dotRadius;
         irisFrames.push({offset:t,opacity:1,transform:`translate(${fixed(cx+dotX+moveX)}px,${fixed(cy-20+dotY+moveY)}px) scale(${fixed(radius)})`});
         const alpha=1-Math.min(1,Math.max(0,(t-.08)/.28));
@@ -95,6 +112,7 @@
       }
       run(dot,[{opacity:0},{opacity:0}],exitDuration,exitAt,'linear','forwards');
       run(rotor,zoomFrames,exitDuration,exitAt,'linear','forwards');
+      run(fold,foldFrames,exitDuration,exitAt,'linear','forwards');
       const iris=run(aperture,irisFrames,exitDuration,exitAt,'linear','forwards');
       // Mount only when the first-frame transforms and SVG strokes are ready.
       document.documentElement.dataset.sarfoIntroRunning='';
