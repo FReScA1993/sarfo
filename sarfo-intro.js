@@ -12,6 +12,18 @@
     layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647;will-change:opacity';
     const backdrop = document.createElement('div');
     backdrop.style.cssText='position:absolute;inset:0;background:linear-gradient(135deg,#2fe0a5,#0ea5e9);will-change:transform,opacity;transform-origin:center';
+    // A fourth-order superellipse (x^4 + y^4 = 1), not a radius on a
+    // rectangle. Overscan keeps its soft corners outside the initial viewport.
+    const overscan=1.22;
+    const squircle=Array.from({length:128},(_,i)=>{
+      const a=i*Math.PI/64, x=Math.cos(a), y=Math.sin(a);
+      const edge=v=>(50+50*Math.sign(v)*Math.sqrt(Math.abs(v))).toFixed(3)+'%';
+      return edge(x)+' '+edge(y);
+    }).join(',');
+    const clip=`polygon(${squircle})`;
+    backdrop.style.clipPath=clip;
+    backdrop.style.webkitClipPath=clip;
+    backdrop.style.transform=`scale(${overscan})`;
     const rotor = document.createElement('div');
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
@@ -75,13 +87,13 @@
       run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
       // The backdrop follows the mark to the viewport center. Fade the
       // entire composition as one surface, independent of the page behind it.
-      const smooth=t=>t*t*(3-2*t);
+      const closeStart=1945,closeDuration=305, smooth=t=>t*t*(3-2*t);
       const closeFrames=Array.from({length:23},(_,i)=>{
-        const t=i/22, follow=smooth(t),[,y]=samplePose((1905+345*t)/2250);
-        const w=1+follow*(width*1.7/vw-1),h=1+follow*(width*1.7/vh-1);
+        const t=i/22, follow=smooth(t),[,y]=samplePose((closeStart+closeDuration*t)/2250);
+        const w=overscan+follow*(width*1.7/vw-overscan),h=overscan+follow*(width*1.7/vh-overscan);
         return{offset:t,transform:`translate3d(0,${fixed(follow*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
       });
-      run(backdrop,closeFrames,345,1905,'linear');
+      run(backdrop,closeFrames,closeDuration,closeStart,'linear');
       run(layer,[{opacity:1},{opacity:0}],232,2018,'ease-in-out');
       // Mount only when the first-frame transforms and SVG strokes are ready.
       document.documentElement.dataset.sarfoIntroRunning='';
