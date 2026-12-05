@@ -24,11 +24,21 @@
     backdrop.style.clipPath=clip;
     backdrop.style.webkitClipPath=clip;
     backdrop.style.transform=`scale(${overscan})`;
+    const portal=document.createElement('canvas');
+    const ctx=portal.getContext?.('2d');
+    const usePortal=!!ctx&&typeof requestAnimationFrame==='function';
+    const density=Math.min(Math.max(window.devicePixelRatio||1,1),1.25);
+    if(usePortal){
+      portal.width=Math.ceil(vw*density);portal.height=Math.ceil(vh*density);
+      portal.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none';
+    }
     const rotor = document.createElement('div');
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
     rotor.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:.95" d="M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z" stroke-width="36"/><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0" d="M128 260L386 201" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c" opacity="0"/></svg>';
-    layer.append(backdrop,rotor);
+    layer.append(backdrop);
+    if(usePortal)layer.append(portal);
+    layer.append(rotor);
     const word = document.createElement('div');
     const wordWidth=width*.96;
     word.style.cssText='position:absolute;transform:translateX(-50%);will-change:opacity';
@@ -40,15 +50,15 @@
     const [body, strap, dot] = rotor.querySelectorAll('path,circle');
     for(const p of [body,strap]) p.style.strokeDasharray='1 2';
     const jobs=[], controller=new AbortController();
-    let done=false, mounted=false, timeout;
+    let done=false, mounted=false, timeout,raf;
     function finish(){
       if(done) return;
-      done=true; clearTimeout(timeout); controller.abort();
+      done=true; clearTimeout(timeout); if(raf!=null)cancelAnimationFrame(raf); controller.abort();
       if(mounted){delete document.documentElement.dataset.sarfoIntroRunning; layer.remove();}
       jobs.forEach(j=>j.cancel()); onDone?.();
     }
-    function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)'){
-      const a=el.animate(frames,{duration,delay,easing,fill:'both'});
+    function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)',fill='both'){
+      const a=el.animate(frames,{duration,delay,easing,fill});
       jobs.push(a); return a;
     }
     try {
@@ -58,12 +68,11 @@
       const pose=(x,y,ry,rx,rz,w,h)=>`translate(${x}px,${y}px) perspective(400px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${w},${h})`;
       // Original poses and timing landmarks. Share tangents across segments so
       // a change in easing cannot introduce a speed snap between two poses.
-      const stops=[0,.31,.64,.81,1],poses=[
+      const stops=usePortal?[0,.31*2250/1600,.86,1]:[0,.31,.64,.81,1],poses=[
         [width*.22,height*.19,-34,15,-15,4.1,4.1],
         [width*.04,height*.07,-19,6,-7,2.34,2.34],
         [0,0,-2,1,-1,1.13,1.13],
-        [0,8,0,0,0,.97,.97],
-        [0,20,0,0,0,.76,.76]
+        ...(usePortal?[[0,0,0,0,0,1,1]]:[[0,8,0,0,0,.97,.97],[0,20,0,0,0,.76,.76]])
       ];
       const h=stops.slice(1).map((t,i)=>t-stops[i]);
       const tangents=poses[0].map((_,k)=>{
@@ -82,36 +91,96 @@
       const fixed=n=>Number(n.toFixed(5));
       const frames=offsets.map(offset=>({offset,transform:pose(...samplePose(offset).map(fixed))}));
 
-      const flight=run(rotor,frames,2250,0,'linear');
+      let finalAnimation, animatePortal;
       letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],300,760+k*80));
-      run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
-      // Gather in both axes around the logo, with the top and bottom
-      // leading. Keep squeezing through the last fade frame: no hold.
-      const closeStart=1905, closeDuration=345, huggingSize=width*1.42;
-      const smooth=t=>t*t*(3-2*t);
-      const closeFrames=Array.from({length:36},(_,i)=>{
-        const t=i/35, progress=t+.17*Math.sin(Math.PI*t);
-        const vertical=1-(1-progress**1.25)**4;
-        const horizontal=smooth(Math.max(0,(progress-.12)/.88));
-        const [,y]=samplePose((closeStart+closeDuration*t)/2250);
-        const squeeze=1-.11*t**3;
-        const w=squeeze*(overscan+horizontal*(huggingSize/vw-overscan));
-        const h=squeeze*(overscan+vertical*(huggingSize/vh-overscan));
-        return{offset:t,transform:`translate3d(0,${fixed(smooth(t)*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
-      });
-      run(backdrop,closeFrames,closeDuration,closeStart,'linear');
-      run(layer,[{opacity:1},{opacity:0}],145,2105,'ease-in-out');
+      if(usePortal){
+        // Draw the hole with Canvas 2D, not an SVG mask. The original CSS
+        // gradient stays visible until the replacement frame is painted.
+        const entry=1600, exitAt=2600, duration=440;
+        const dx=76*width/336,dy=44*width/336, dotR=20*width/336;
+        const fullRadius=Math.hypot(cx,cy)+4;
+        const smooth=t=>t*t*(3-2*t);
+        const limit=t=>Math.max(0,Math.min(1,t));
+        const sample=t=>{
+          const move=smooth(t), x=cx+dx*(1-move),y=cy+(dy-20)*(1-move);
+          const early=smooth(limit(t/.6)),late=smooth(limit((t-.6)/.4));
+          const radius=dotR+width*.12*early+(fullRadius-dotR-width*.12)*late;
+          const horiz=smooth(limit((t-.13)/.87)),vert=smooth(t+.2*Math.sin(Math.PI*t));
+          const target=width*.72*(1-.08*t**3);
+          return{x,y,radius,w:vw*overscan/2*(1-horiz)+target*horiz,h:vh*overscan/2*(1-vert)+target*vert};
+        };
+        ctx.setTransform(density,0,0,density,0,0);
+        const diagonal=(vw+vh)*overscan/4;
+        const gradient=ctx.createLinearGradient(cx-diagonal,cy-diagonal,cx+diagonal,cy+diagonal);
+        gradient.addColorStop(0,'#2fe0a5');gradient.addColorStop(1,'#0ea5e9');
+        const outline=Array.from({length:96},(_,i)=>{
+          const a=i*Math.PI/48,x=Math.cos(a),y=Math.sin(a);
+          const edge=n=>Math.sign(n)*Math.sqrt(Math.abs(n));
+          return[edge(x),edge(y)];
+        });
+        run(rotor,frames,entry,0,'linear');
+        run(word,[{opacity:1},{opacity:0}],140,exitAt,'ease-out');
+        const zoomFrames=Array.from({length:41},(_,i)=>{
+          const t=i/40,f=sample(t),z=f.radius/dotR;
+          const alpha=1-limit((t-.16)/.43);
+          return{offset:t,opacity:alpha,transform:pose(fixed(f.x-cx-z*dx),fixed(f.y-cy+20-z*dy),0,0,0,fixed(z),fixed(z))};
+        });
+        finalAnimation=run(rotor,zoomFrames,duration,exitAt,'linear','forwards');
+        let painted=false;
+        animatePortal=()=>{
+          if(done)return;
+          const elapsed=finalAnimation.currentTime??0;
+          if(elapsed>=exitAt){
+            try{
+              const t=limit((elapsed-exitAt)/duration),f=sample(t);
+              ctx.clearRect(0,0,portal.width/density,portal.height/density);
+              ctx.beginPath();
+              const anchor=smooth(t), foldX=cx+(f.x-cx)*anchor, foldY=cy+(f.y-cy)*anchor;
+              outline.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](foldX+f.w*x,foldY+f.h*y));
+              ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
+              ctx.globalCompositeOperation='destination-out';
+              ctx.beginPath();ctx.arc(f.x,f.y,f.radius,0,2*Math.PI);ctx.fill();
+              ctx.globalCompositeOperation='source-over';
+              if(!painted){
+                painted=true;portal.style.display='block';
+                backdrop.style.visibility='hidden';dot.style.visibility='hidden';
+              }
+            }catch{finish();return;}
+          }
+          raf=requestAnimationFrame(animatePortal);
+        };
+      }else{
+        finalAnimation=run(rotor,frames,2250,0,'linear');
+        run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-14px) scale(.94)',opacity:0}],360,1650);
+        // Gather in both axes around the logo, with the top and bottom
+        // leading. Keep squeezing through the last fade frame: no hold.
+        const closeStart=1905, closeDuration=345, huggingSize=width*1.42;
+        const smooth=t=>t*t*(3-2*t);
+        const closeFrames=Array.from({length:36},(_,i)=>{
+          const t=i/35, progress=t+.17*Math.sin(Math.PI*t);
+          const vertical=1-(1-progress**1.25)**4;
+          const horizontal=smooth(Math.max(0,(progress-.12)/.88));
+          const [,y]=samplePose((closeStart+closeDuration*t)/2250);
+          const squeeze=1-.11*t**3;
+          const w=squeeze*(overscan+horizontal*(huggingSize/vw-overscan));
+          const h=squeeze*(overscan+vertical*(huggingSize/vh-overscan));
+          return{offset:t,transform:`translate3d(0,${fixed(smooth(t)*(y-20))}px,0) scale(${fixed(w)},${fixed(h)})`};
+        });
+        run(backdrop,closeFrames,closeDuration,closeStart,'linear');
+        run(layer,[{opacity:1},{opacity:0}],145,2105,'ease-in-out');
+      }
       // Mount only when the first-frame transforms and SVG strokes are ready.
       document.documentElement.dataset.sarfoIntroRunning='';
       document.body.append(layer); mounted=true;
-      flight.onfinish=finish;
+      finalAnimation.onfinish=finish;
+      if(animatePortal)raf=requestAnimationFrame(animatePortal);
       const opt={capture:true,passive:true,signal:controller.signal};
       for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
       window.addEventListener('pagehide',finish,opt);
       window.addEventListener('orientationchange',finish,opt);
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finish();},opt);
       motion.addEventListener?.('change',finish,opt);
-      timeout=setTimeout(finish,2450);
+      timeout=setTimeout(finish,usePortal?3240:2450);
       return true;
     } catch { finish(); return false; }
   };
