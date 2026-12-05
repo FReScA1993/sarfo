@@ -115,13 +115,8 @@ body.light .hero2{background:linear-gradient(165deg,#d8f5ec,#ffffff 70%);border-
 .mini{position:relative;width:34px;min-height:44px;background:transparent;color:var(--muted);padding:0;flex:none;display:grid;place-items:center}
 .mini::after{content:'';position:absolute;inset:-5px}
 .mini svg{width:16px;height:16px}
-.sublist{padding-right:13px;border-right:2px solid var(--line);margin:2px 0 10px}
+.sublist{padding:0;border:0;margin:2px 0 10px}
 .sublist .item{min-height:60px}
-.sublist .chip{width:32px;height:32px;border-radius:12px;font-size:13px}
-.sublist .item .name{font-size:13px}
-.sublist .item .value{font-size:13px}
-.sublist .check2{width:40px;height:40px;min-height:40px}
-.sublist .check2::before{width:24px;height:24px}
 .note{font-size:11px;color:var(--orange);overflow-wrap:anywhere}
 .groupmeta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 /* nav */
@@ -200,7 +195,7 @@ input[type=checkbox]{accent-color:var(--green);width:19px;height:19px;flex:none}
 .welc p{font-size:14px;color:var(--muted)}
 .welc ul{text-align:right;font-size:13px;color:var(--text);padding-inline-start:20px;display:grid;gap:7px;margin:14px 0}
 @media(min-width:620px){.shell{padding-left:24px;padding-right:24px}.modal-bg{align-items:center}.sheet{border-radius:26px;max-height:calc(100dvh - var(--kb,0px) - 24px)}}
-@media(max-width:360px){.shell{padding-left:9px;padding-right:9px}.item{gap:6px}.mini{width:26px}.item .value{font-size:12px}.sublist{padding-right:7px}.top2{gap:5px}}
+@media(max-width:360px){.shell{padding-left:9px;padding-right:9px}.item{gap:6px}.mini{width:26px}.item .value{font-size:12px}.top2{gap:5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .item .drag{position:relative;width:26px;min-height:44px;padding:0;background:transparent;color:var(--muted);flex:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;place-items:center;opacity:.55}
 .item .drag svg{width:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -331,3 +326,14 @@ body.light .item .sub .item-note{color:#087654}
   .shell{animation:none}
   .top2 .logo2{box-shadow:none}
 }
+
+/* Shared money-row layout: expansion belongs to the title, not before the trailing controls. */
+.item .item-label{min-width:0}
+.item .item-heading{display:flex;align-items:center;gap:3px;min-width:0}
+.item .item-heading .name{min-width:0}
+.item .item-heading .group-toggle{flex:none}
+.item .vbox{flex:0 0 auto}
+.item .value{font-variant-numeric:tabular-nums}
+
+.sublist .groupmeta{padding-inline:4px}
+.sublist>.item{background:color-mix(in srgb,var(--panel2) 22%,transparent)}

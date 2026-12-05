@@ -1,5 +1,5 @@
-const CACHE='sarfo-beta-shell-v4.8.8';
-const FILES=['./','./index.html','./style.css?v=4.8.8','./model.js?v=4.8.8','./app.js?v=4.8.8','./sarfo-intro.js?v=4.8.8','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='sarfo-beta-shell-v4.8.9';
+const FILES=['./','./index.html','./style.css?v=4.8.9','./model.js?v=4.8.9','./app.js?v=4.8.9','./sarfo-intro.js?v=4.8.9','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('sarfo-beta-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
