@@ -26,7 +26,7 @@
     backdrop.style.transform=`scale(${overscan})`;
     const portal=document.createElement('canvas');
     const ctx=portal.getContext?.('2d');
-    const usePortal=!!ctx&&typeof requestAnimationFrame==='function';
+    const usePortal=!!ctx&&typeof Path2D==='function'&&typeof requestAnimationFrame==='function';
     const density=Math.min(Math.max(window.devicePixelRatio||1,1),1.25);
     if(usePortal){
       portal.width=Math.ceil(vw*density);portal.height=Math.ceil(vh*density);
@@ -35,7 +35,8 @@
     const rotor = document.createElement('div');
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
-    rotor.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:.95" d="M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z" stroke-width="36"/><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0" d="M128 260L386 201" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c" opacity="0"/></svg>';
+    const mainPath='M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z',strapPath='M128 260L386 201';
+    rotor.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;width:100%;height:100%;overflow:visible;stroke:none"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:.95" d="${mainPath}" stroke-width="36"/><path pathLength="1" style="stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0" d="${strapPath}" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c" opacity="0"/></svg>`;
     layer.append(backdrop);
     if(usePortal)layer.append(portal);
     layer.append(rotor);
@@ -112,12 +113,10 @@
         gradient.addColorStop(0,'#2fe0a5');gradient.addColorStop(1,'#0ea5e9');
         run(rotor,frames,entry,0,'linear');
         run(word,[{opacity:1},{opacity:0}],140,exitAt,'ease-out');
-        const zoomFrames=Array.from({length:41},(_,i)=>{
-          const t=i/40,f=sample(t),z=f.radius/dotR;
-          const alpha=1-limit((t-.16)/.43);
-          return{offset:t,opacity:alpha,transform:pose(fixed(f.x-cx-z*dx),fixed(f.y-cy+20-z*dy),0,0,0,fixed(z),fixed(z))};
-        });
-        finalAnimation=run(rotor,zoomFrames,duration,exitAt,'linear','forwards');
+        const shape=new Path2D(mainPath),band=new Path2D(strapPath);
+        // Render both wallet and aperture from one clock into one canvas.
+        // The clock runs slightly past the reveal so it cannot end it early.
+        finalAnimation=run(portal,[{opacity:1},{opacity:1}],exitAt+duration+64,0,'linear');
         let painted=false;
         animatePortal=()=>{
           if(done)return;
@@ -130,13 +129,22 @@
               // aperture changes; the corners remain covered until it reaches them.
               ctx.fillStyle=gradient;
               ctx.fillRect(0,0,portal.width/density,portal.height/density);
+              ctx.save();
+              ctx.translate(f.x,f.y);
+              const z=f.radius/dotR*width/336;
+              ctx.scale(z,z);ctx.translate(-332,-300);
+              ctx.strokeStyle='#04231c';ctx.lineCap='round';ctx.lineJoin='round';
+              ctx.lineWidth=36;ctx.stroke(shape);
+              ctx.lineWidth=28;ctx.stroke(band);
+              ctx.restore();
               ctx.globalCompositeOperation='destination-out';
               ctx.beginPath();ctx.arc(f.x,f.y,f.radius,0,2*Math.PI);ctx.fill();
               ctx.globalCompositeOperation='source-over';
               if(!painted){
                 painted=true;portal.style.display='block';
-                backdrop.style.visibility='hidden';dot.style.visibility='hidden';
+                backdrop.style.visibility='hidden';rotor.style.visibility='hidden';
               }
+              if(t===1){finish();return;}
             }catch{finish();return;}
           }
           raf=requestAnimationFrame(animatePortal);
