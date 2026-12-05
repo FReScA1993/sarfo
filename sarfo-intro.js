@@ -103,21 +103,13 @@
         const limit=t=>Math.max(0,Math.min(1,t));
         const sample=t=>{
           const move=smooth(t), x=cx+dx*(1-move),y=cy+(dy-20)*(1-move);
-          const early=smooth(limit(t/.6)),late=smooth(limit((t-.6)/.4));
-          const radius=dotR+width*.12*early+(fullRadius-dotR-width*.12)*late;
-          const horiz=smooth(limit((t-.13)/.87)),vert=smooth(t+.2*Math.sin(Math.PI*t));
-          const target=width*.72*(1-.08*t**3);
-          return{x,y,radius,w:vw*overscan/2*(1-horiz)+target*horiz,h:vh*overscan/2*(1-vert)+target*vert};
+          const radius=dotR+(fullRadius-dotR)*move**1.45;
+          return{x,y,radius};
         };
         ctx.setTransform(density,0,0,density,0,0);
         const diagonal=(vw+vh)*overscan/4;
         const gradient=ctx.createLinearGradient(cx-diagonal,cy-diagonal,cx+diagonal,cy+diagonal);
         gradient.addColorStop(0,'#2fe0a5');gradient.addColorStop(1,'#0ea5e9');
-        const outline=Array.from({length:96},(_,i)=>{
-          const a=i*Math.PI/48,x=Math.cos(a),y=Math.sin(a);
-          const edge=n=>Math.sign(n)*Math.sqrt(Math.abs(n));
-          return[edge(x),edge(y)];
-        });
         run(rotor,frames,entry,0,'linear');
         run(word,[{opacity:1},{opacity:0}],140,exitAt,'ease-out');
         const zoomFrames=Array.from({length:41},(_,i)=>{
@@ -134,10 +126,10 @@
             try{
               const t=limit((elapsed-exitAt)/duration),f=sample(t);
               ctx.clearRect(0,0,portal.width/density,portal.height/density);
-              ctx.beginPath();
-              const anchor=smooth(t), foldX=cx+(f.x-cx)*anchor, foldY=cy+(f.y-cy)*anchor;
-              outline.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](foldX+f.w*x,foldY+f.h*y));
-              ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
+              // The gradient never moves or folds. Only the transparent
+              // aperture changes; the corners remain covered until it reaches them.
+              ctx.fillStyle=gradient;
+              ctx.fillRect(0,0,portal.width/density,portal.height/density);
               ctx.globalCompositeOperation='destination-out';
               ctx.beginPath();ctx.arc(f.x,f.y,f.radius,0,2*Math.PI);ctx.fill();
               ctx.globalCompositeOperation='source-over';
