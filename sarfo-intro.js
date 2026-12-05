@@ -1,5 +1,5 @@
 (() => {
-  window.sarfoIntro = (target = document.querySelector('.logo2 .mark')) => {
+  window.sarfoIntro = (target = document.querySelector('.logo2 .mark'), onDone) => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     if (!target || !Element.prototype.animate || motion.matches ||
         document.visibilityState === 'hidden' || document.querySelector('[data-sarfo-intro]')) return false;
@@ -17,7 +17,7 @@
     rotor.style.cssText='position:absolute;transform-origin:center;will-change:transform';
     Object.assign(rotor.style,{width:width+'px',height:height+'px',left:cx-width/2+'px',top:cy-height/2-20+'px'});
     rotor.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 132 336 248" width="100%" height="100%" style="display:block;overflow:visible"><g fill="none" stroke="#04231c" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M146 200L366 148A40 40 0 0 1 406 188V324A40 40 0 0 1 366 364H146A40 40 0 0 1 106 324V240A40 40 0 0 1 146 200Z" stroke-width="36"/><path pathLength="1" d="M128 260L386 201" stroke-width="28"/></g><circle cx="332" cy="300" r="20" fill="#04231c"/></svg>';
-    layer.append(backdrop,rotor); document.body.append(layer);
+    layer.append(backdrop,rotor); document.body.append(layer); document.documentElement.dataset.sarfoIntroRunning='';
     const word = document.createElement('div');
     const wordWidth=width*.96;
     word.style.cssText='position:absolute;transform:translateX(-50%)';
@@ -29,18 +29,17 @@
     const [body, strap, dot] = rotor.querySelectorAll('path,circle');
     for(const p of [body,strap]) p.style.strokeDasharray='1';
     const jobs=[], controller=new AbortController();
-    let done=false, timeout, hidden;
+    let done=false, timeout, remeasure;
     function finish(){
       if(done) return;
-      done=true; clearTimeout(timeout); controller.abort();
-      hidden?.cancel(); jobs.forEach(j=>j.cancel()); layer.remove();
+      done=true; clearTimeout(timeout); clearTimeout(remeasure); controller.abort();
+      jobs.forEach(j=>j.cancel()); layer.remove(); delete document.documentElement.dataset.sarfoIntroRunning; onDone?.();
     }
     function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)'){
       const a=el.animate(frames,{duration,delay,easing,fill:'both'});
       jobs.push(a); return a;
     }
     try {
-      hidden=target.animate([{opacity:0},{opacity:0}],{duration:2480,fill:'both'});
       run(body,[{strokeDashoffset:.95},{strokeDashoffset:0}],1110);
       run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
@@ -52,13 +51,14 @@
         {transform:'perspective(400px) scale(1)',offset:1900/2480,easing:'cubic-bezier(.55,.03,.20,1)'},
         {transform:'translate('+dest+'px,'+dy+'px) scale('+rect.width/width+','+rect.height/height+')',offset:1}
       ],2480,0,'linear').onfinish=finish;
-      setTimeout(()=>{try{const r2=target.getBoundingClientRect();if(!r2.width)return;const d2=r2.left+r2.width/2-cx,e2=r2.top+r2.height/2-cy+20;const cur=getComputedStyle(rotor).transform;jobs.push(rotor.animate([{transform:cur},{transform:'translate('+d2+'px,'+e2+'px) scale('+r2.width/width+','+r2.height/height+')'}],{duration:580,easing:'cubic-bezier(.55,.03,.20,1)',fill:'both'}));}catch{}},1900);
+      remeasure=setTimeout(()=>{try{const r2=target.getBoundingClientRect();if(!r2.width)return;const d2=r2.left+r2.width/2-cx,e2=r2.top+r2.height/2-cy+20;const cur=getComputedStyle(rotor).transform;jobs.push(rotor.animate([{transform:cur},{transform:'translate('+d2+'px,'+e2+'px) scale('+r2.width/width+','+r2.height/height+')'}],{duration:580,easing:'cubic-bezier(.55,.03,.20,1)',fill:'both'}));}catch{}},1900);
       letters.forEach((p,i)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],330,870+i*92));
       run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-16px) scale(.9)',opacity:0}],385,1900);
       run(backdrop,[{opacity:1},{opacity:0}],520,1960);
       const opt={capture:true,passive:true,signal:controller.signal};
-      for(const event of ['pointerdown','touchstart','keydown','wheel','resize','pagehide']) window.addEventListener(event,finish,opt);
-      document.addEventListener('visibilitychange',finish,opt);
+      for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
+      window.addEventListener('pagehide',finish,opt);
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finish();},opt);
       motion.addEventListener?.('change',finish,opt);
       timeout=setTimeout(finish,2750);
       return true;
