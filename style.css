@@ -186,7 +186,6 @@ input[type=checkbox]{accent-color:var(--green);width:19px;height:19px;flex:none}
 .bar-inc{fill:var(--green)}
 .bar-exp{fill:var(--blue)}
 .trend-label{fill:var(--muted);opacity:.92;font-size:10px;font-weight:500;font-family:inherit;letter-spacing:-.1px}
-.trend-label.tl-en{font-size:8px;opacity:.5;font-weight:400;letter-spacing:.3px}
 .chartbox{padding:14px 10px 6px}
 .chartbox .chartlegend{padding:0 6px}
 /* quick add */
@@ -252,8 +251,7 @@ svg text{stroke:none}
 .historyrow{grid-template-columns:1.1fr 1fr 1fr}
 
 .trend-base{stroke:var(--line);stroke-width:1;fill:none}
-.trend .trend-label{fill:var(--muted);stroke:none;font-size:9px}
-.trend .tl-en{font-size:7.5px;opacity:.75}
+.trend .trend-label{fill:var(--muted);stroke:none;font-size:10px;opacity:1;letter-spacing:0}
 
 .lockup{display:flex;align-items:center;justify-content:center;gap:12px;margin:2px 0 10px}
 .lockup .lock-tile{box-shadow:0 10px 26px var(--glow-3)}
