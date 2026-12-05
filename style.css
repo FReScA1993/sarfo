@@ -264,7 +264,7 @@ svg text{stroke:none}
 .item .drag::after{content:'';position:absolute;inset:-9px}
 .brand{display:flex;align-items:center;gap:8px;min-width:0}
 .brandword{font-weight:800;letter-spacing:-.6px;font-size:15px;color:var(--text);white-space:nowrap}
-@media(max-width:379px){.brandword{display:none}}
+/* The brand stays visible on narrow screens. */
 /* v3.3 */
 .welc .welc-import{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-align:center;line-height:1.5}
 .welc .welc-import small{display:block;font-weight:600;opacity:.75;font-size:11px}
@@ -301,3 +301,19 @@ html[data-sarfo-intro-running] .top2 .logo2 .mark,
 html[data-sarfo-intro-running] .top2 .brandword{visibility:hidden}
 .item .sub .item-note{color:#52e2ad;font-weight:700}
 body.light .item .sub .item-note{color:#087654}
+
+/* Keep the month controls centered without squeezing the wordmark. */
+.top2{grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);column-gap:clamp(4px,1.25vw,10px)}
+.top2 .brand{justify-self:start;gap:clamp(4px,1.4vw,8px)}
+.top2 .logo2{flex:none}
+.top2 .top-actions{justify-self:end}
+.monthnav{gap:2px}
+.monthnav .icon{flex:0 0 32px;width:32px;min-height:44px;padding-inline:0}
+.monthnav .mpill{padding-inline:clamp(7px,2vw,16px);white-space:nowrap}
+@media(max-width:360px){.top2 .logo2{width:36px;height:36px}.monthnav .icon{width:30px;flex-basis:30px}.monthnav .mpill b{font-size:13px}}
+@media(max-width:330px){.top2 .brandword{font-size:14px}}
+.balance-actions{display:flex;align-items:center;gap:8px}
+.hero2 .balance-eye{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:14px}
+.item .sub{display:flex;direction:rtl;justify-content:flex-start;align-items:baseline;flex-wrap:wrap;gap:2px 5px;text-align:start}
+.item .sub .item-subpart{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.item .sub .item-dot{opacity:.72}

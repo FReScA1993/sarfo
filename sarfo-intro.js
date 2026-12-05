@@ -29,10 +29,10 @@
     const [body, strap, dot] = rotor.querySelectorAll('path,circle');
     for(const p of [body,strap]) p.style.strokeDasharray='1';
     const jobs=[], controller=new AbortController();
-    let done=false, timeout, remeasure;
+    let done=false, timeout;
     function finish(){
       if(done) return;
-      done=true; clearTimeout(timeout); clearTimeout(remeasure); controller.abort();
+      done=true; clearTimeout(timeout); controller.abort();
       jobs.forEach(j=>j.cancel()); layer.remove(); delete document.documentElement.dataset.sarfoIntroRunning; onDone?.();
     }
     function run(el,frames,duration,delay=0,easing='cubic-bezier(.28,.12,.18,1)'){
@@ -43,18 +43,24 @@
       run(body,[{strokeDashoffset:.95},{strokeDashoffset:0}],1110);
       run(strap,[{strokeDashoffset:1},{strokeDashoffset:0}],390,780);
       run(dot,[{opacity:0},{opacity:1}],145,1210);
-      const dest=rect.left+rect.width/2-cx, dy=rect.top+rect.height/2-cy+20;
-      run(rotor,[
+      const rest='translate(0px,0px) scale(1,1)';
+      const approach=run(rotor,[
         {transform:'translate(22%,19%) perspective(400px) rotateY(-34deg) rotateX(15deg) rotateZ(-15deg) scale(4.1)',offset:0,easing:'cubic-bezier(.30,.12,.15,1)'},
-        {transform:'translate(-14%,8%) perspective(400px) rotateY(-19deg) rotateZ(-7deg) scale(2.25)',offset:.25,easing:'cubic-bezier(.22,.55,.22,1)'},
-        {transform:'perspective(400px) scale(1)',offset:.52},
-        {transform:'perspective(400px) scale(1)',offset:1900/2480,easing:'cubic-bezier(.55,.03,.20,1)'},
-        {transform:'translate('+dest+'px,'+dy+'px) scale('+rect.width/width+','+rect.height/height+')',offset:1}
-      ],2480,0,'linear').onfinish=finish;
-      remeasure=setTimeout(()=>{try{const r2=target.getBoundingClientRect();if(!r2.width)return;const d2=r2.left+r2.width/2-cx,e2=r2.top+r2.height/2-cy+20;const cur=getComputedStyle(rotor).transform;jobs.push(rotor.animate([{transform:cur},{transform:'translate('+d2+'px,'+e2+'px) scale('+r2.width/width+','+r2.height/height+')'}],{duration:580,easing:'cubic-bezier(.55,.03,.20,1)',fill:'both'}));}catch{}},1900);
-      letters.forEach((p,i)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],330,870+i*92));
-      run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-16px) scale(.9)',opacity:0}],385,1900);
-      run(backdrop,[{opacity:1},{opacity:0}],520,1960);
+        {transform:'translate(-14%,8%) perspective(400px) rotateY(-19deg) rotateZ(-7deg) scale(2.25)',offset:.33,easing:'cubic-bezier(.22,.55,.22,1)'},
+        {transform:rest,offset:.68},
+        {transform:rest,offset:1}
+      ],1900,0,'linear');
+      letters.forEach((p,k)=>run(p,[{strokeDashoffset:1,opacity:0},{strokeDashoffset:1,opacity:1,offset:.06},{strokeDashoffset:0,opacity:1}],330,870+k*92));
+      approach.onfinish=()=>{
+        if(done)return;
+        try {
+          const latest=target.getBoundingClientRect(), r=latest.width&&latest.height?latest:rect;
+          const dx=r.left+r.width/2-cx, dy=r.top+r.height/2-cy+20;
+          run(rotor,[{transform:rest},{transform:'translate('+dx+'px,'+dy+'px) scale('+r.width/width+','+r.height/height+')'}],580,0,'cubic-bezier(.48,0,.18,1)').onfinish=finish;
+          run(word,[{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-16px) scale(.9)',opacity:0}],385);
+          run(backdrop,[{opacity:1},{opacity:0}],520,60);
+        }catch{finish();}
+      };
       const opt={capture:true,passive:true,signal:controller.signal};
       for(const event of ['pointerdown','touchstart','keydown','wheel']) window.addEventListener(event,e=>{if(e.isTrusted) finish();},opt);
       window.addEventListener('pagehide',finish,opt);
