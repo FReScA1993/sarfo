@@ -4,6 +4,22 @@
 
 صرفو تطبيق عربي تتابع بيه الدخل والمصروفات والأقساط كل شهر. للاستخدام الشخصي، من غير حساب أو اشتراك، وبياناتك محفوظة على جهازك.
 
+## جولة بالصور
+
+شوف كل شاشة من الإصدار **4.8.28** قبل ما تفتح التطبيق. الأسماء والأرقام في الصور تجريبية. اضغط على أي صورة لتكبيرها.
+
+| ملخص الشهر | المصاريف |
+| --- | --- |
+| [<img src="review-01-home.jpg" width="230" alt="ملخص الشهر">](review-01-home.jpg) | [<img src="review-02-expenses.jpg" width="230" alt="المصاريف">](review-02-expenses.jpg) |
+
+| الدخل | الأقساط |
+| --- | --- |
+| [<img src="review-03-income.jpg" width="230" alt="الدخل">](review-03-income.jpg) | [<img src="review-04-installments.jpg" width="230" alt="الأقساط">](review-04-installments.jpg) |
+
+| التقارير | الإعدادات والنسخ الاحتياطي |
+| --- | --- |
+| [<img src="review-05-reports.jpg" width="230" alt="التقارير">](review-05-reports.jpg) | [<img src="review-06-settings.jpg" width="230" alt="الإعدادات والنسخ الاحتياطي">](review-06-settings.jpg) |
+
 ## ابدأ في دقيقة
 
 1. افتح التطبيق واضغط إضافة، وسجّل أول مصروف أو دخل أو قسط.
@@ -19,7 +35,3 @@
 غيّر الإصدار 4.8.28 تذكير النسخ الاحتياطي: بياخد في اعتباره البيانات المحفوظة في أي شهر.
 
 **English:** Free, Arabic-first and offline-capable personal budget and installment tracker. [Open SARFO](https://fresca1993.github.io/sarfo/).
-
-## معاينة آخر نسخة
-
-![صرفو 4.8.28 ببيانات تجريبية](preview.jpg)
