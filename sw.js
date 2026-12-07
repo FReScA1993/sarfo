@@ -1,5 +1,5 @@
-const CACHE='sarfo-beta-shell-v4.8.27';
-const FILES=['./','./index.html','./style.css?v=4.8.27','./model.js?v=4.8.27','./app.js?v=4.8.27','./sarfo-intro.js?v=4.8.27','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='sarfo-beta-shell-v4.8.28';
+const FILES=['./','./index.html','./style.css?v=4.8.28','./model.js?v=4.8.28','./app.js?v=4.8.28','./sarfo-intro.js?v=4.8.28','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
 async function refreshShell(){
  const cache=await caches.open(CACHE);
@@ -24,5 +24,6 @@ if(u.origin!==self.location.origin)return;
 if(event.request.mode==='navigate'){event.respondWith(fetch(event.request,{cache:'no-store'}).catch(()=>caches.open(CACHE).then(c=>c.match('./index.html'))));return;}
 if(FILES.some(p=>new URL(p,self.registration.scope).href===u.href))event.respondWith(caches.open(CACHE).then(c=>c.match(event.request).then(r=>r||fetch(event.request))));
 });
+
 
 
